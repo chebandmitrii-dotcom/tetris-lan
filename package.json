@@ -1,0 +1,12 @@
+{
+  "name": "tetvis-lan",
+  "version": "1.0.0",
+  "description": "Browser multiplayer Tetris with garbage lines over LAN, tunnels, and WebSockets",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

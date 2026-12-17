@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TetVis Online / LAN</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #121218;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        #status {
+            font-size: 1.3rem;
+            margin-bottom: 14px;
+            font-weight: bold;
+            color: #00e5ff;
+            text-align: center;
+        }
+        .lobby-box {
+            background: #1c1c26;
+            border: 2px solid #2e2e3e;
+            border-radius: 10px;
+            padding: 22px 26px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-width: 440px;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+        .lobby-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 1.05rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            background: #0d0d13;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 6px;
+            outline: none;
+        }
+        input[type="text"]:focus {
+            border-color: #00e5ff;
+        }
+        button {
+            padding: 10px 16px;
+            font-size: 0.95rem;
+            background: #00e5ff;
+            color: #000;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        button:hover { background: #00b8cc; }
+        button.secondary {
+            background: #2b2b3d;
+            color: #e0e0e0;
+            border: 1px solid #444;
+        }
+        button.secondary:hover { background: #37374d; }
+        .invite-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            background: #13131b;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px dashed #00e5ff;
+            text-align: center;
+        }
+        .room-code-badge {
+            font-size: 1.8rem;
+            letter-spacing: 6px;
+            font-weight: 800;
+            color: #00ff88;
+        }
+        .arena {
+            display: none;
+            gap: 40px;
+            align-items: flex-start;
+        }
+        .arena.active {
+            display: flex;
+        }
+        .player-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #1c1c26;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #2e2e3e;
+        }
+        .player-box h2 {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #aaa;
+        }
+        .stats-bar {
+            display: flex;
+            gap: 18px;
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+            background: #13131b;
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid #2b2b3a;
+        }
+        .stat-item span {
+            font-weight: bold;
+            color: #00e5ff;
+        }
+        .stat-item.attack span {
+            color: #ff5277;
+        }
+        canvas {
+            background: #0a0a0e;
+            border: 2px solid #444;
+            display: block;
+        }
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .controls {
+            margin-top: 16px;
+            font-size: 0.9rem;
+            color: #888;
+            text-align: center;
+            line-height: 1.5;
+        }
+        .garbage-bar-container {
+            width: 12px;
+            height: 600px;
+            background: #1a1a22;
+            border: 1px solid #444;
+            display: flex;
+            flex-direction: column-reverse;
+            margin-right: 8px;
+        }
+        .garbage-fill {
+            width: 100%;
+            background: #ff2a55;
+            transition: height 0.15s ease;
+        }
+        .board-wrapper {
+            display: flex;
+        }
+        #restartBtn {
+            display: none;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status">Подключение к серверу...</div>
+    <button id="restartBtn" onclick="location.reload()">Вернуться в лобби</button>
+
+    <div class="lobby-box" id="lobbyBox">
+        <button id="createRoomBtn" onclick="createRoom()">Создать комнату</button>
+
+        <div class="lobby-row">
+            <input type="text" id="roomInput" maxlength="6" placeholder="КОД КОМНАТЫ">
+            <button class="secondary" onclick="joinRoom()">Войти</button>
+        </div>
+
+        <div class="invite-box" id="inviteBox">
+            <div>Код комнаты для приглашения:</div>
+            <div class="room-code-badge" id="roomCodeDisplay">----</div>
+            <button class="secondary" onclick="copyInviteLink()">Скопировать ссылку-приглашение</button>
+        </div>
+    </div>
+
+    <div class="arena" id="arena">
+        <div class="player-box">
+            <h2>ВЫ <span id="roomTag" style="color:#00e5ff;"></span></h2>
+            <div class="stats-bar">
+                <div class="stat-item">Очки: <span id="score">0</span></div>
+                <div class="stat-item attack">Отправлено: <span id="sentLines">0</span></div>
+                <div class="stat-item">Темп: <span id="ppm">0.0</span> фиг/мин</div>
+            </div>
+            <div class="board-wrapper">
+                <div class="garbage-bar-container" title="Входящие штрафные линии">
+                    <div id="garbageBar" class="garbage-fill" style="height: 0%;"></div>
+                </div>
+                <canvas id="myBoard" width="300" height="600"></canvas>
+            </div>
+        </div>
+
+        <div class="side-panel">
+            <div class="player-box">
+                <h2>СЛЕДУЮЩАЯ</h2>
+                <canvas id="nextPiece" width="120" height="120"></canvas>
+            </div>
+            <div class="player-box">
+                <h2>СОПЕРНИК</h2>
+                <canvas id="oppBoard" width="180" height="360"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <b>Управление:</b> &larr; &rarr; — двигать | &uarr; — повернуть | &darr; — ускорить | Пробел — мгновенный сброс<br>
+        <b>Атака:</b> 2 линии = +1 сопернику | 3 линии = +2 | 4 линии (Тетрис) = +4
+    </div>
+
+<script>
+const COLS = 10;
+const ROWS = 20;
+const BLOCK_SIZE = 30;
+const OPP_BLOCK_SIZE = 18;
+
+const COLORS = [
+    null,
+    '#00f0f0', // I
+    '#0000f0', // J
+    '#f0a000', // L
+    '#f0f000', // O
+    '#00f000', // S
+    '#a000f0', // T
+    '#f00000', // Z
+    '#666677'  // 8 - мусор
+];
+
+const SHAPES = [
+    [],
+    [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]], // I
+    [[2,0,0], [2,2,2], [0,0,0]],                   // J
+    [[0,0,3], [3,3,3], [0,0,0]],                   // L
+    [[4,4], [4,4]],                                // O
+    [[0,5,5], [5,5,0], [0,0,0]],                   // S
+    [[0,6,0], [6,6,6], [0,0,0]],                   // T
+    [[7,7,0], [0,7,7], [0,0,0]]                    // Z
+];
+
+const myCtx = document.getElementById('myBoard').getContext('2d');
+const oppCtx = document.getElementById('oppBoard').getContext('2d');
+const nextCtx = document.getElementById('nextPiece').getContext('2d');
+const statusEl = document.getElementById('status');
+const lobbyBox = document.getElementById('lobbyBox');
+const inviteBox = document.getElementById('inviteBox');
+const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+const roomInput = document.getElementById('roomInput');
+const roomTag = document.getElementById('roomTag');
+const arenaEl = document.getElementById('arena');
+const scoreEl = document.getElementById('score');
+const sentLinesEl = document.getElementById('sentLines');
+const ppmEl = document.getElementById('ppm');
+const garbageBarEl = document.getElementById('garbageBar');
+const restartBtn = document.getElementById('restartBtn');
+
+let currentRoomCode = '';
+let board = createMatrix(COLS, ROWS);
+let oppBoard = createMatrix(COLS, ROWS);
+let pieceQueue = [];
+let requestedMore = false;
+let player = { pos: {x: 0, y: 0}, matrix: null, next: null };
+let pendingGarbage = 0;
+let score = 0;
+let sentLines = 0;
+let piecesPlaced = 0;
+let matchStartTime = 0;
+let gameOver = false;
+let gameStarted = false;
+
+let dropCounter = 0;
+let dropInterval = 800;
+let lastTime = 0;
+
+const urlRoom = new URLSearchParams(location.search).get('room');
+if (urlRoom) {
+    roomInput.value = urlRoom.toUpperCase();
+}
+
+const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const ws = new WebSocket(`${wsProtocol}//${location.host}`);
+
+ws.onopen = () => {
+    statusEl.textContent = 'Создайте комнату или введите код приглашения';
+};
+
+ws.onclose = () => {
+    if (!gameOver) {
+        statusEl.textContent = 'Соединение с сервером разорвано';
+        statusEl.style.color = '#ff2a55';
+    }
+};
+
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+
+    switch (data.type) {
+        case 'ROOM_CREATED':
+            currentRoomCode = data.roomCode;
+            roomCodeDisplay.textContent = currentRoomCode;
+            inviteBox.style.display = 'flex';
+            statusEl.textContent = `Комната ${currentRoomCode} создана. Ждём второго игрока...`;
+            statusEl.style.color = '#00e5ff';
+            break;
+        case 'ROOM_NOT_FOUND':
+            statusEl.textContent = `Комната "${data.roomCode}" не найдена`;
+            statusEl.style.color = '#ff2a55';
+            break;
+        case 'FULL':
+            statusEl.textContent = `Комната ${data.roomCode || ''} уже заполнена (2/2)`;
+            statusEl.style.color = '#ff2a55';
+            break;
+        case 'START':
+            currentRoomCode = data.roomCode || currentRoomCode;
+            roomTag.textContent = currentRoomCode ? `[${currentRoomCode}]` : '';
+            lobbyBox.style.display = 'none';
+            arenaEl.classList.add('active');
+            statusEl.textContent = 'БОЙ НАЧАЛСЯ!';
+            statusEl.style.color = '#00ff88';
+            startGame(data.pieces || []);
+            break;
+        case 'PIECES_BATCH':
+            pieceQueue.push(...data.pieces);
+            requestedMore = false;
+            break;
+        case 'BOARD_UPDATE':
+            oppBoard = data.board;
+            drawBoard(oppCtx, oppBoard, OPP_BLOCK_SIZE);
+            break;
+        case 'ATTACK':
+            pendingGarbage += data.lines;
+            updateGarbageUI();
+            break;
+        case 'GAME_OVER':
+            if (!gameOver) {
+                endGame(true);
+            }
+            break;
+        case 'OPPONENT_LEFT':
+            if (gameStarted && !gameOver) {
+                statusEl.textContent = 'Соперник отключился. Вы победили!';
+                statusEl.style.color = '#00ff88';
+                gameOver = true;
+                restartBtn.style.display = 'inline-block';
+            } else if (!gameStarted) {
+                statusEl.textContent = 'Соперник вышел из комнаты';
+            }
+            break;
+    }
+};
+
+function sendNet(obj) {
+    if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(obj));
+    }
+}
+
+function createRoom() {
+    sendNet({ type: 'CREATE_ROOM' });
+}
+
+function joinRoom() {
+    const code = roomInput.value.trim().toUpperCase();
+    if (!code) {
+        statusEl.textContent = 'Введите код комнаты';
+        statusEl.style.color = '#ff2a55';
+        return;
+    }
+    sendNet({ type: 'JOIN_ROOM', roomCode: code });
+}
+
+function copyInviteLink() {
+    if (!currentRoomCode) return;
+    const inviteUrl = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+    navigator.clipboard?.writeText(inviteUrl).then(() => {
+        statusEl.textContent = `Ссылка скопирована: ${inviteUrl}`;
+    }).catch(() => {
+        statusEl.textContent = `Код комнаты: ${currentRoomCode}`;
+    });
+}
+
+function updateStatsUI() {
+    scoreEl.textContent = score;
+    sentLinesEl.textContent = sentLines;
+
+    const elapsedMs = performance.now() - matchStartTime;
+    if (piecesPlaced < 2 || elapsedMs < 3000) {
+        ppmEl.textContent = '0.0';
+        return;
+    }
+    const ppm = (piecesPlaced / (elapsedMs / 60000));
+    ppmEl.textContent = ppm.toFixed(1);
+}
+
+function createMatrix(w, h) {
+    const matrix = [];
+    while (h--) matrix.push(new Array(w).fill(0));
+    return matrix;
+}
+
+function popSharedPieceType() {
+    if (pieceQueue.length === 0) {
+        return ((score % 7) + 1);
+    }
+    const type = pieceQueue.shift();
+
+    if (pieceQueue.length < 7 && !requestedMore) {
+        requestedMore = true;
+        sendNet({ type: 'REQUEST_PIECES' });
+    }
+    return type;
+}
+
+function createPiece(type) {
+    return SHAPES[type].map(row => [...row]);
+}
+
+function playerReset() {
+    if (!player.next) {
+        player.next = createPiece(popSharedPieceType());
+    }
+    player.matrix = player.next;
+    player.next = createPiece(popSharedPieceType());
+    player.pos.y = 0;
+    player.pos.x = (COLS / 2 | 0) - (player.matrix[0].length / 2 | 0);
+
+    drawNext();
+
+    if (collide(board, player)) {
+        sendNet({ type: 'GAME_OVER' });
+        endGame(false);
+    }
+}
+
+function collide(arena, p) {
+    const [m, o] = [p.matrix, p.pos];
+    for (let y = 0; y < m.length; ++y) {
+        for (let x = 0; x < m[y].length; ++x) {
+            if (m[y][x] !== 0 &&
+               (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function merge(arena, p) {
+    p.matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                arena[y + p.pos.y][x + p.pos.x] = value;
+            }
+        });
+    });
+}
+
+function rotate(matrix, dir) {
+    for (let y = 0; y < matrix.length; ++y) {
+        for (let x = 0; x < y; ++x) {
+            [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+        }
+    }
+    if (dir > 0) matrix.forEach(row => row.reverse());
+    else matrix.reverse();
+}
+
+function playerRotate(dir) {
+    const pos = player.pos.x;
+    let offset = 1;
+    rotate(player.matrix, dir);
+    while (collide(board, player)) {
+        player.pos.x += offset;
+        offset = -(offset + (offset > 0 ? 1 : -1));
+        if (offset > player.matrix[0].length) {
+            rotate(player.matrix, -dir);
+            player.pos.x = pos;
+            return;
+        }
+    }
+}
+
+function arenaSweep() {
+    let linesCleared = 0;
+    outer: for (let y = board.length - 1; y >= 0; --y) {
+        for (let x = 0; x < board[y].length; ++x) {
+            if (board[y][x] === 0) continue outer;
+        }
+        const row = board.splice(y, 1)[0].fill(0);
+        board.unshift(row);
+        ++y;
+        linesCleared++;
+    }
+
+    if (linesCleared > 0) {
+        score += linesCleared * 100 * linesCleared;
+        dropInterval = Math.max(150, 800 - Math.floor(score / 1000) * 50);
+
+        let attackLines = 0;
+        if (linesCleared === 2) attackLines = 1;
+        else if (linesCleared === 3) attackLines = 2;
+        else if (linesCleared === 4) attackLines = 4;
+
+        if (attackLines > 0) {
+            if (pendingGarbage > 0) {
+                const countered = Math.min(pendingGarbage, attackLines);
+                pendingGarbage -= countered;
+                attackLines -= countered;
+                updateGarbageUI();
+            }
+            if (attackLines > 0) {
+                sentLines += attackLines;
+                sendNet({ type: 'ATTACK', lines: attackLines });
+            }
+        }
+    }
+
+    if (pendingGarbage > 0) {
+        applyGarbage(pendingGarbage);
+        pendingGarbage = 0;
+        updateGarbageUI();
+    }
+
+    updateStatsUI();
+}
+
+function applyGarbage(count) {
+    const hole = Math.floor(Math.random() * COLS);
+    for (let i = 0; i < count; i++) {
+        board.shift();
+        const garbageRow = new Array(COLS).fill(8);
+        garbageRow[hole] = 0;
+        board.push(garbageRow);
+    }
+}
+
+function updateGarbageUI() {
+    const pct = Math.min(100, (pendingGarbage / 15) * 100);
+    garbageBarEl.style.height = pct + '%';
+}
+
+function lockPiece() {
+    merge(board, player);
+    piecesPlaced++;
+    arenaSweep();
+    sendNet({ type: 'BOARD_UPDATE', board: board });
+    playerReset();
+}
+
+function playerDrop() {
+    player.pos.y++;
+    if (collide(board, player)) {
+        player.pos.y--;
+        lockPiece();
+    }
+    dropCounter = 0;
+}
+
+function playerHardDrop() {
+    while (!collide(board, player)) {
+        player.pos.y++;
+    }
+    player.pos.y--;
+    lockPiece();
+    dropCounter = 0;
+}
+
+function playerMove(dir) {
+    player.pos.x += dir;
+    if (collide(board, player)) {
+        player.pos.x -= dir;
+    }
+}
+
+function drawMatrix(ctx, matrix, offset, size, isGhost = false) {
+    matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                ctx.fillStyle = isGhost ? 'rgba(255, 255, 255, 0.15)' : COLORS[value];
+                ctx.fillRect((x + offset.x) * size, (y + offset.y) * size, size, size);
+                ctx.strokeStyle = '#0a0a0e';
+                ctx.lineWidth = 1;
+                ctx.strokeRect((x + offset.x) * size, (y + offset.y) * size, size, size);
+            }
+        });
+    });
+}
+
+function drawBoard(ctx, matrix, size) {
+    ctx.fillStyle = '#0a0a0e';
+    ctx.fillRect(0, 0, COLS * size, ROWS * size);
+    drawMatrix(ctx, matrix, {x: 0, y: 0}, size);
+}
+
+function drawNext() {
+    nextCtx.fillStyle = '#0a0a0e';
+    nextCtx.fillRect(0, 0, 120, 120);
+    const offset = {
+        x: Math.floor((4 - player.next[0].length) / 2),
+        y: Math.floor((4 - player.next.length) / 2)
+    };
+    drawMatrix(nextCtx, player.next, offset, 30);
+}
+
+function draw() {
+    drawBoard(myCtx, board, BLOCK_SIZE);
+
+    if (!gameStarted || gameOver) return;
+
+    const ghost = {
+        matrix: player.matrix,
+        pos: { x: player.pos.x, y: player.pos.y }
+    };
+    while (!collide(board, ghost)) {
+        ghost.pos.y++;
+    }
+    ghost.pos.y--;
+    drawMatrix(myCtx, ghost.matrix, ghost.pos, BLOCK_SIZE, true);
+
+    drawMatrix(myCtx, player.matrix, player.pos, BLOCK_SIZE);
+}
+
+function update(time = 0) {
+    if (!gameStarted || gameOver) return;
+
+    const deltaTime = time - lastTime;
+    lastTime = time;
+    dropCounter += deltaTime;
+
+    if (dropCounter > dropInterval) {
+        playerDrop();
+    }
+
+    updateStatsUI();
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function startGame(initialPieces) {
+    board = createMatrix(COLS, ROWS);
+    oppBoard = createMatrix(COLS, ROWS);
+    pieceQueue = [...initialPieces];
+    requestedMore = false;
+    player.next = null;
+    score = 0;
+    sentLines = 0;
+    piecesPlaced = 0;
+    pendingGarbage = 0;
+    matchStartTime = performance.now();
+    updateStatsUI();
+    updateGarbageUI();
+    gameOver = false;
+    gameStarted = true;
+    restartBtn.style.display = 'none';
+    playerReset();
+    drawBoard(oppCtx, oppBoard, OPP_BLOCK_SIZE);
+    lastTime = performance.now();
+    update();
+}
+
+function endGame(isWinner) {
+    gameOver = true;
+    updateStatsUI();
+    statusEl.textContent = isWinner ? 'ПОБЕДА! Соперник переполнил стакан!' : 'ПОРАЖЕНИЕ! Ваш стакан переполнен.';
+    statusEl.style.color = isWinner ? '#00ff88' : '#ff2a55';
+    restartBtn.style.display = 'inline-block';
+}
+
+document.addEventListener('keydown', event => {
+    if (document.activeElement === roomInput) {
+        if (event.key === 'Enter') joinRoom();
+        return;
+    }
+    if (!gameStarted || gameOver) return;
+    if (event.code === 'ArrowLeft') playerMove(-1);
+    else if (event.code === 'ArrowRight') playerMove(1);
+    else if (event.code === 'ArrowDown') playerDrop();
+    else if (event.code === 'ArrowUp') playerRotate(1);
+    else if (event.code === 'Space') {
+        event.preventDefault();
+        playerHardDrop();
+    }
+});
+</script>
+</body>
+</html>
